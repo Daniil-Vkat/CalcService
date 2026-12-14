@@ -3,7 +3,8 @@
 Консольный калькулятор на C++17, переписанный в объектно-ориентированном стиле.
 Задача описывается JSON-строкой и передаётся одним аргументом командной строки.
 Математика вынесена во внешнюю header-only библиотеку `mathops` (`libmath.h`) из
-репозитория [CALCULAT](https://github.com/Daniil-Vkat/CALCULAT) и осталась без изменений.
+отдельного репозитория [CALCULAT](https://github.com/Daniil-Vkat/CALCULAT):
+операнды и результат — `int`, определения функций в заголовке `inline`.
 
 ## Требования
 
@@ -19,6 +20,13 @@ cmake --build build
 ```
 
 Исполняемый файл — `build/calculator`.
+
+Чтобы собрать против локального клона библиотеки (например, пока правка
+`libmath.h` не запушена в `main`), укажите его явно:
+
+```bash
+cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_CALCULAT=/path/to/CALCULAT
+```
 
 ## Запуск
 
@@ -94,7 +102,7 @@ ctest --test-dir build --output-on-failure
 | :--- | :--- |
 | `Task`, `Status` (`include/Task.h`, `include/Status.h`) | модель задачи: операнды, операция, результат, статус выполнения |
 | `JsonTaskParser` | превращает JSON-строку в `Task`, бросает `InputError` |
-| `MathEngine` | адаптер над `libmath.h`; единственная единица трансляции, подключающая C-библиотеку |
+| `MathEngine` | адаптер над `libmath.h`: переводит статусы библиотеки в статусы приложения |
 | `Logger` | синглтон Мейерса над логгером, spdlog полностью скрыт |
 | `CalculatorError`, `InputError`, `CalculationError` | иерархия исключений, хранит `Status` |
 | `Application` | разбор аргументов, расчёт, вывод результата и справки |
