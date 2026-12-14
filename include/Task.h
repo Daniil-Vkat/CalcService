@@ -5,11 +5,12 @@
 namespace calculator {
 
 // Описание задачи: операнды, операция, результат и статус выполнения.
+// Операнды и результат — int: более широкие значения отвергаются при разборе JSON.
 struct Task {
-    long long firstValue{0};
+    int firstValue{0};
     char operation{'\0'};
-    long long secondValue{0};
-    long long result{0};
+    int secondValue{0};
+    int result{0};
     Status status{Status::Ok};
 };
 

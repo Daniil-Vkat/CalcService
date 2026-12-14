@@ -31,6 +31,13 @@ class CalculatorTest : public ::testing::Test {
         EXPECT_EQ(runner_.exitCode(), 1);
     }
 
+    // Ожидаемый текст ошибки для значения, не являющегося целым в диапазоне int
+    static std::string invalidNumberMessage(const std::string& field) {
+        return "Error! Invalid number: \"" + field + "\" must be an integer in the range [" +
+               std::to_string(std::numeric_limits<int>::min()) + ", " +
+               std::to_string(std::numeric_limits<int>::max()) + "].";
+    }
+
     ApplicationRunner runner_;
 };
 
@@ -67,7 +74,7 @@ TEST_F(CalculatorTest, FactorialOfZeroIsOne) {
 }
 
 TEST_F(CalculatorTest, CalculatesLargestSupportedFactorial) {
-    expectResult(R"({"firstValue": 20, "operation": "!"})", "20! = 2432902008176640000\n");
+    expectResult(R"({"firstValue": 12, "operation": "!"})", "12! = 479001600\n");
 }
 
 TEST_F(CalculatorTest, IgnoresSecondValueForFactorial) {
@@ -82,6 +89,16 @@ TEST_F(CalculatorTest, IgnoresUnknownJsonFields) {
 TEST_F(CalculatorTest, AcceptsJsonWithFormatting) {
     expectResult("{\n  \"firstValue\": 2,\n  \"operation\": \"*\",\n  \"secondValue\": 3\n}",
                  "2 * 3 = 6\n");
+}
+
+TEST_F(CalculatorTest, AcceptsMaxIntValue) {
+    expectResult(R"({"firstValue": 2147483647, "operation": "+", "secondValue": 0})",
+                 "2147483647 + 0 = 2147483647\n");
+}
+
+TEST_F(CalculatorTest, AcceptsMinIntValue) {
+    expectResult(R"({"firstValue": -2147483648, "operation": "+", "secondValue": 0})",
+                 "-2147483648 + 0 = -2147483648\n");
 }
 
 TEST_F(CalculatorTest, PrintsHelpForLongFlag) {
@@ -105,24 +122,30 @@ TEST_F(CalculatorTest, ReportsDivisionByZero) {
 }
 
 TEST_F(CalculatorTest, ReportsOverflowForSmallestValueDividedByMinusOne) {
-    const auto smallest = std::to_string(std::numeric_limits<long long>::min());
+    const auto smallest = std::to_string(std::numeric_limits<int>::min());
 
     expectError({R"({"firstValue": )" + smallest + R"(, "operation": "/", "secondValue": -1})"},
                 "Error! Overflow!");
 }
 
 TEST_F(CalculatorTest, ReportsOverflowForAddition) {
-    expectError({R"({"firstValue": 9223372036854775807, "operation": "+", "secondValue": 1})"},
+    expectError({R"({"firstValue": 2147483647, "operation": "+", "secondValue": 1})"},
+                "Error! Overflow!");
+}
+
+TEST_F(CalculatorTest, ReportsOverflowForSubtraction) {
+    expectError({R"({"firstValue": -2147483648, "operation": "-", "secondValue": 1})"},
                 "Error! Overflow!");
 }
 
 TEST_F(CalculatorTest, ReportsOverflowForMultiplication) {
-    expectError({R"({"firstValue": 9223372036854775807, "operation": "*", "secondValue": 2})"},
+    expectError({R"({"firstValue": 2147483647, "operation": "*", "secondValue": 2})"},
                 "Error! Overflow!");
 }
 
 TEST_F(CalculatorTest, ReportsOverflowForTooLargeFactorial) {
-    expectError({R"({"firstValue": 21, "operation": "!"})"}, "Error! Overflow!");
+    // 13! = 6227020800 не помещается в int
+    expectError({R"({"firstValue": 13, "operation": "!"})"}, "Error! Overflow!");
 }
 
 TEST_F(CalculatorTest, ReportsNegativeExponent) {
@@ -175,17 +198,43 @@ TEST_F(CalculatorTest, ReportsMissingSecondValue) {
 
 TEST_F(CalculatorTest, ReportsNumberPassedAsString) {
     expectError({R"({"firstValue": "10", "operation": "+", "secondValue": 5})"},
-                "Error! Invalid number!");
+                invalidNumberMessage("firstValue"));
 }
 
 TEST_F(CalculatorTest, ReportsFractionalNumber) {
     expectError({R"({"firstValue": 1.5, "operation": "+", "secondValue": 5})"},
-                "Error! Invalid number!");
+                invalidNumberMessage("firstValue"));
+}
+
+TEST_F(CalculatorTest, ReportsBooleanNumber) {
+    expectError({R"({"firstValue": true, "operation": "+", "secondValue": 5})"},
+                invalidNumberMessage("firstValue"));
+}
+
+TEST_F(CalculatorTest, ReportsNullNumber) {
+    expectError({R"({"firstValue": null, "operation": "+", "secondValue": 5})"},
+                invalidNumberMessage("firstValue"));
+}
+
+TEST_F(CalculatorTest, ReportsNumberAboveIntRange) {
+    // 2147483648 = INT_MAX + 1: раньше принималось как long long и считалось как 2^31
+    expectError({R"({"firstValue": 2147483648, "operation": "+", "secondValue": 0})"},
+                invalidNumberMessage("firstValue"));
+}
+
+TEST_F(CalculatorTest, ReportsNumberBelowIntRange) {
+    expectError({R"({"firstValue": -2147483649, "operation": "+", "secondValue": 0})"},
+                invalidNumberMessage("firstValue"));
+}
+
+TEST_F(CalculatorTest, ReportsOutOfRangeSecondValue) {
+    expectError({R"({"firstValue": 1, "operation": "+", "secondValue": 2147483648})"},
+                invalidNumberMessage("secondValue"));
 }
 
 TEST_F(CalculatorTest, ReportsNumberOutOfSupportedRange) {
     expectError({R"({"firstValue": 9223372036854775808, "operation": "+", "secondValue": 1})"},
-                "Error! Invalid number!");
+                invalidNumberMessage("firstValue"));
 }
 
 TEST_F(CalculatorTest, ReportsBadArgumentCountWithoutArguments) {

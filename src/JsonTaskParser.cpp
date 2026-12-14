@@ -23,8 +23,19 @@ Task JsonTaskParser::parse(const std::string& jsonText) const {
         throw InputError("Invalid JSON: an object is expected!", Status::BadArgumentCount);
     }
 
-    // Целое число по ключу. Поддерживаются только значения, помещающиеся в long long.
-    auto readInteger = [&document](const char* field) -> long long {
+    // Понятное сообщение об ошибке числа: имя поля и допустимый диапазон
+    auto invalidNumberError = [](const char* field) {
+        return InputError(std::string("Invalid number: \"") + field +
+                              "\" must be an integer in the range [" +
+                              std::to_string(std::numeric_limits<int>::min()) + ", " +
+                              std::to_string(std::numeric_limits<int>::max()) + "].",
+                          Status::InvalidNumber);
+    };
+
+    // Целое число по ключу. Допускаются только значения из диапазона int:
+    // нецелый тип (дробное, строка, bool, null) и значение вне границ —
+    // ошибка ввода, тихого усечения нет.
+    auto readInteger = [&document, &invalidNumberError](const char* field) -> int {
         const auto iterator = document.find(field);
         if (iterator == document.end()) {
             throw InputError(std::string("Missing required field: \"") + field + "\".",
@@ -32,19 +43,29 @@ Task JsonTaskParser::parse(const std::string& jsonText) const {
         }
 
         const json& value = *iterator;
-        if (value.is_number_unsigned()) {
-            const auto raw = value.get<unsigned long long>();
-            if (raw > static_cast<unsigned long long>(std::numeric_limits<long long>::max())) {
-                throw InputError(Status::InvalidNumber);
-            }
-            return static_cast<long long>(raw);
-        }
 
+        // is_number_integer() истинно для знаковых и беззнаковых целых,
+        // но ложно для bool, строк, null и чисел с плавающей точкой.
         if (!value.is_number_integer()) {
-            throw InputError(Status::InvalidNumber);
+            throw invalidNumberError(field);
         }
 
-        return value.get<long long>();
+        long long raw = 0;
+        if (value.is_number_unsigned()) {
+            const auto magnitude = value.get<unsigned long long>();
+            if (magnitude > static_cast<unsigned long long>(std::numeric_limits<int>::max())) {
+                throw invalidNumberError(field);
+            }
+            raw = static_cast<long long>(magnitude);
+        } else {
+            raw = value.get<long long>();
+        }
+
+        if (raw < std::numeric_limits<int>::min() || raw > std::numeric_limits<int>::max()) {
+            throw invalidNumberError(field);
+        }
+
+        return static_cast<int>(raw);
     };
 
     // Операция — строка ровно из одного символа
