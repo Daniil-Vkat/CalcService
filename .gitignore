@@ -1,0 +1,12 @@
+# Сборка
+build/
+cmake-build-*/
+
+# IDE
+.vscode/
+calculat_demo/
+
+# Артефакты сборки
+*.o
+*.a
+*.so
