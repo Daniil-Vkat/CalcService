@@ -18,7 +18,17 @@ class CalculatorTest : public ::testing::Test {
 
         EXPECT_EQ(runner_.output(), expectedOutput);
         EXPECT_EQ(runner_.exitCode(), 0);
-        EXPECT_TRUE(runner_.log().empty());
+
+        // Успешный расчёт обязан оставить info-запись с операндами, операцией
+        // и результатом; в поток вывода результат попадает ровно один раз.
+        std::string expectedRecord = expectedOutput;
+        if (!expectedRecord.empty() && expectedRecord.back() == '\n') {
+            expectedRecord.pop_back();
+        }
+
+        const std::string& log = runner_.log();
+        EXPECT_NE(log.find("[info]"), std::string::npos) << "log is: " << log;
+        EXPECT_NE(log.find(expectedRecord), std::string::npos) << "log is: " << log;
     }
 
     void expectError(const std::vector<std::string>& arguments,
@@ -28,6 +38,10 @@ class CalculatorTest : public ::testing::Test {
         EXPECT_TRUE(runner_.output().empty());
         EXPECT_NE(runner_.log().find(expectedMessage), std::string::npos)
             << "log is: " << runner_.log();
+
+        // На пути ошибки результата нет, поэтому нет и info-записи о расчёте
+        EXPECT_EQ(runner_.log().find("[info]"), std::string::npos) << "log is: " << runner_.log();
+
         EXPECT_EQ(runner_.exitCode(), 1);
     }
 

@@ -74,12 +74,20 @@ void Application::makeCalculate() {
 }
 
 void Application::printResult() const {
+    // Одно и то же представление выражения уходит в stdout и в журнал
+    std::string expression;
     if (task_.operation == '!') {
-        output_ << task_.firstValue << "! = " << task_.result << '\n';
+        expression = std::to_string(task_.firstValue) + "!";
     } else {
-        output_ << task_.firstValue << ' ' << task_.operation << ' ' << task_.secondValue << " = "
-                << task_.result << '\n';
+        expression = std::to_string(task_.firstValue) + ' ' + task_.operation + ' ' +
+                     std::to_string(task_.secondValue);
     }
+
+    output_ << expression << " = " << task_.result << '\n';
+
+    // Успешный расчёт фиксируется в журнале на уровне info:
+    // операнды, операция и результат в том же читаемом виде.
+    Logger::instance().info("Calculated: " + expression + " = " + std::to_string(task_.result));
 }
 
 void Application::printHelp() const {
