@@ -175,9 +175,18 @@ if(ENABLE_CLANG_TIDY)
         VERBATIM
     )
 
-    # Встроить анализ в компиляцию только наших таргетов (зависимости не затрагиваются)
+    # Встроить анализ в компиляцию только наших таргетов (зависимости не затрагиваются).
+    # calculator_tests создаётся только при ENABLE_TESTING=ON, поэтому свойства
+    # ему выставляются лишь при наличии таргета.
     if(ENABLE_CLANG_TIDY_ON_BUILD)
-        set_target_properties(calculator_core calculator_tests PROPERTIES CXX_CLANG_TIDY "${CLANG_TIDY_EXE}")
+        set_target_properties(calculator_core ${PROJECT_NAME}
+            PROPERTIES CXX_CLANG_TIDY "${CLANG_TIDY_EXE}")
+
+        if(TARGET calculator_tests)
+            set_target_properties(calculator_tests PROPERTIES
+                CXX_CLANG_TIDY "${CLANG_TIDY_EXE}")
+        endif()
+
         message(STATUS "clang-tidy will run on every build of the project")
     endif()
 elseif(ENABLE_CLANG_TIDY_ON_BUILD)
